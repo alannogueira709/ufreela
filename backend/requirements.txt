@@ -1,5 +1,5 @@
 argon2-cffi==25.1.0
-argon2-cffi-bindings==25.1.0
+argon2-cffi-bindings==26.2.0
 asgiref==3.11.1
 cffi==2.0.0
 cryptography==50.0.0
