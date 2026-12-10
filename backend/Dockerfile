@@ -1,5 +1,5 @@
 # ========== STAGE 1: Builder (coleta estáticos) ==========
-FROM python:3.12.10-slim AS builder
+FROM python:3.12.16-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -20,7 +20,7 @@ RUN DJANGO_SECRET_KEY=build-only-build-only-build-only-build-only-build-only-bui
     python manage.py collectstatic --noinput
 
 # ========== STAGE 2: Runtime (imagem final limpa) ==========
-FROM python:3.12.10-slim
+FROM python:3.12.16-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
