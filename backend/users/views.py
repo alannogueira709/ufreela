@@ -215,6 +215,8 @@ class SocialSessionView(APIView):
 
 class HealthCheckView(APIView):
     permission_classes = [AllowAny]
+    # Sem throttle: o healthcheck nao pode depender do cache para responder.
+    throttle_classes = []
 
     def get(self, request):
         checks = {

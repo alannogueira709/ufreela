@@ -310,15 +310,28 @@ REST_FRAMEWORK = {
 }
 
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": os.environ.get(
-            "REDIS_CACHE_URL",
-            os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/1"),
-        ),
+_redis_cache_url = os.environ.get("REDIS_CACHE_URL") or os.environ.get("REDIS_URL")
+if _redis_cache_url:
+    # Falha aberta: Redis fora do ar vira cache miss + warning, nao HTTP 500.
+    CACHES = {
+        "default": {
+            "BACKEND": "core.cache.ResilientRedisCache",
+            "LOCATION": _redis_cache_url,
+            "OPTIONS": {
+                # Sem isso um host inexistente/lento segura a request.
+                "socket_connect_timeout": 2,
+                "socket_timeout": 2,
+            },
+        }
     }
-}
+else:
+    # Sem Redis configurado: cache por processo. Rate limits ficam
+    # aproximados (cada instancia conta separado), aceitavel no MVP.
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        }
+    }
 
 redis_url = os.environ.get("REDIS_URL")
 if redis_url:
