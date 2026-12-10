@@ -1,0 +1,78 @@
+# Dependabot: abre PRs de atualizacao para o main.
+# Atualizacoes de rotina sao agrupadas (1 PR por ecossistema por semana)
+# para nao gerar ruido; majors vem em PRs separados porque podem quebrar.
+# Correcoes de seguranca chegam assim que o alerta sai, independentemente
+# do agendamento (requer "Dependabot security updates" ligado no repo).
+version: 2
+
+updates:
+  # Backend Django
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "backend"]
+    commit-message:
+      prefix: "fix(deps)"
+    groups:
+      backend-seguranca:
+        applies-to: security-updates
+        patterns: ["*"]
+      backend-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+
+  # Frontend Next.js
+  - package-ecosystem: "npm"
+    directory: "/frontend/freela"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "frontend"]
+    commit-message:
+      prefix: "fix(deps)"
+    groups:
+      frontend-seguranca:
+        applies-to: security-updates
+        patterns: ["*"]
+      frontend-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+
+  # Actions usadas nos workflows de CI/CD
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      timezone: "America/Sao_Paulo"
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Imagens base dos Dockerfiles
+  - package-ecosystem: "docker"
+    directories:
+      - "/backend"
+      - "/frontend/freela"
+    schedule:
+      interval: "monthly"
+      timezone: "America/Sao_Paulo"
+    labels: ["dependencies", "docker"]
+    commit-message:
+      prefix: "chore(docker)"
+    ignore:
+      # Mantem Python 3.12 (mesma versao do CI); so recebe patches 3.12.x.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
