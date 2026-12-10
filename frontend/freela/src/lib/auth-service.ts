@@ -8,6 +8,7 @@ export interface AuthUser {
   last_name: string;
   display_name: string;
   role: UserRole;
+  onboarding_complete?: boolean;
   profile_img: string | null;
 }
 
@@ -132,5 +133,20 @@ export async function confirmLegacyPasswordReset(
     "/auth/password/reset/confirm/",
     payload
   );
+  return response.data;
+}
+
+export async function updateProfileImage(
+  profileImage: File,
+  method: "PATCH" | "PUT" = "PATCH"
+) {
+  const formData = new FormData();
+  formData.append("profile_image", profileImage);
+
+  const response =
+    method === "PUT"
+      ? await api.put<AuthUser>("/auth/me/profile-image/", formData)
+      : await api.patch<AuthUser>("/auth/me/profile-image/", formData);
+
   return response.data;
 }

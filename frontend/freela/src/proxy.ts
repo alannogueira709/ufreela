@@ -10,6 +10,7 @@ const protectedRoutePrefixes = [
   "/admin",
   "/jobs/post",
   "/hire",
+  "/settings",
 ];
 
 function isStaticAsset(pathname: string) {

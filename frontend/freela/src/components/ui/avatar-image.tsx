@@ -18,7 +18,7 @@ type AvatarImageProps = {
 const LOCAL_IMAGE_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
 function shouldSkipOptimization(src: string) {
-    if (src.includes("gravatar.com")) {
+    if (src.startsWith("data:") || src.startsWith("blob:")) {
         return true;
     }
 

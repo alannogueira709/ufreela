@@ -1,6 +1,7 @@
 import logging
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import connections
 from django.core.cache import cache
 from django.contrib.auth import logout as django_logout
@@ -17,6 +18,7 @@ from django.middleware.csrf import get_token
 from django.views.decorators.csrf import ensure_csrf_cookie
 from jobs.models import FreelancerSkill, Opportunity, Skill
 from rest_framework import status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -36,8 +38,8 @@ from .models import AuthCode, Freelancer, Publisher, User, SavedProfile
 from .otp import AuthCodeService
 from .serializers import (CustomTokenObtainPairSerializer,
                           FreelancerSkillUpdateSerializer,
-                          OnboardingSerializer, RegisterSerializer,
-                          SkillSerializer)
+                          OnboardingSerializer, ProfileImageUpdateSerializer,
+                          RegisterSerializer, SkillSerializer)
 from .services import OnboardingService
 from .throttles import (
     EmailVerificationConfirmRateThrottle,
@@ -102,9 +104,22 @@ def _blacklist_user_tokens(user: User) -> None:
         logger.exception("Erro ao invalidar tokens do usuario")
 
 
+def is_onboarding_complete(user: User) -> bool:
+    """Onboarding so termina quando a role E o perfil correspondente existem."""
+    role_name = user.role.role_name if user.role else None
+    if role_name == "freelancer":
+        return Freelancer.objects.filter(user_id=user).exists()
+    if role_name == "publisher":
+        return Publisher.objects.filter(user_id=user).exists()
+    return bool(role_name)
+
+
+def get_frontend_redirect_path(user: User) -> str:
+    return "/" if is_onboarding_complete(user) else "/register/complete"
+
+
 def get_frontend_redirect_url(user: User) -> str:
-    path = "/register/complete" if not user.role else "/"
-    return f"{settings.FRONTEND_URL}{path}"
+    return f"{settings.FRONTEND_URL}{get_frontend_redirect_path(user)}"
 
 
 @method_decorator(ensure_csrf_cookie, name="get")
@@ -204,7 +219,7 @@ class SocialSessionView(APIView):
         # frontend faca navegacao client-side (router.replace) sem trocar de
         # host -- trocar de host (ex: www -> sem www) causa full-page reload,
         # perdendo o estado do React Query e os cookies JWT recem-setados.
-        redirect_path = "/register/complete" if not request.user.role else "/"
+        redirect_path = get_frontend_redirect_path(request.user)
         response = Response({
             "authenticated": True,
             "redirect_url": redirect_path,
@@ -414,6 +429,7 @@ class UserMeView(APIView):
             "display_name": display_name,
             "role": user.role.role_name if user.role else None,
             "profile_img": user.profile_img.url if user.profile_img else None,
+            "onboarding_complete": is_onboarding_complete(user),
         }
 
         if payload["role"] == "freelancer" and (
@@ -472,6 +488,49 @@ class UserMeView(APIView):
                 skill=skill,
                 defaults={"skill_level": level},
             )
+
+
+class ProfileImageView(APIView):
+    """Troca a foto de perfil do usuario autenticado (PATCH ou PUT)."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def _update(self, request):
+        serializer = ProfileImageUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        old_name = user.profile_img.name if user.profile_img else None
+        user.profile_img = serializer.validated_data["profile_image"]
+        try:
+            # Valida so a imagem: outros campos legados nao devem bloquear a troca.
+            user.full_clean(
+                exclude=[f.name for f in User._meta.fields if f.name != "profile_img"],
+                validate_unique=False,
+            )
+        except DjangoValidationError as exc:
+            return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        user.save(update_fields=["profile_img", "updated_at"])
+
+        # Storages sem overwrite geram um nome novo; remove o arquivo antigo
+        # para nao acumular lixo no bucket.
+        new_name = user.profile_img.name if user.profile_img else None
+        if old_name and old_name != new_name:
+            user.profile_img.storage.delete(old_name)
+
+        user = (
+            User.objects.select_related("role", "freelancer_profile", "publisher_profile")
+            .prefetch_related("freelancer_profile__skills__skill")
+            .get(pk=user.pk)
+        )
+        return Response(UserMeView()._serialize_user(user))
+
+    def put(self, request):
+        return self._update(request)
+
+    def patch(self, request):
+        return self._update(request)
 
 
 class SkillListView(APIView):

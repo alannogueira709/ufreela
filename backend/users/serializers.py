@@ -105,6 +105,15 @@ class OnboardingSerializer(serializers.Serializer):
         return OnboardingDTO(**self.validated_data)
 
 
+class ProfileImageUpdateSerializer(serializers.Serializer):
+    profile_image = serializers.ImageField(required=True, allow_null=False)
+
+    def validate_profile_image(self, value):
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("A imagem deve ter no maximo 5MB.")
+        return value
+
+
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         from jobs.models import Category
