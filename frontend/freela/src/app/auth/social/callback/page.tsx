@@ -75,8 +75,9 @@ function SocialCallbackContent() {
             queryClient.invalidateQueries({ queryKey: ["auth", "user"] });
           }
           router.replace(data.redirect_url);
-          throw new Error("not_authenticated");
+          return;
         }
+        throw new Error("not_authenticated");
       })
       .catch(() => {
         setErrorMessage("Erro ao verificar autenticação.");
