@@ -4,7 +4,7 @@ asgiref==3.11.1
 cffi==2.0.0
 cryptography==50.0.0
 Django==6.0.11
-dj-database-url==2.3.0
+dj-database-url==3.1.2
 django-allauth==65.15.1
 django-cors-headers==4.9.0
 django-encrypted-model-fields==0.6.5
